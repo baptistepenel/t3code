@@ -1,0 +1,101 @@
+name: Custom release
+
+# Fork-only. Follows the official T3 Code nightly tags: for each new one it replays the
+# `custom` branch on top of it, builds the macOS app and publishes a GitHub release. The
+# "T3 Code (Custom)" app reads that release through its normal update panel.
+# A conflict stops the run and leaves a red check; nothing is published.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Official tag to build on, by default the latest nightly"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Check out the custom branch
+        uses: actions/checkout@v4
+        with:
+          ref: custom
+          fetch-depth: 0
+
+      - name: Find the official tag to follow
+        id: upstream
+        env:
+          REQUESTED: ${{ inputs.upstream_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch --quiet --no-tags upstream main
+          git fetch --quiet upstream "+refs/tags/v*-nightly.*:refs/tags/upstream/v*-nightly.*" || true
+          tag="$REQUESTED"
+          if [[ -z "$tag" ]]; then
+            tag="$(git tag -l 'upstream/v*-nightly.*' | sed 's#^upstream/##' | sort -V | tail -1)"
+          fi
+          if [[ -z "$tag" ]]; then echo "No official nightly tag found." >&2; exit 1; fi
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Release v$version already exists; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Replay the custom commits on the official tag
+        if: steps.upstream.outputs.skip != 'true'
+        run: |
+          git config user.name "custom-release[bot]"
+          git config user.email "custom-release@users.noreply.github.com"
+          if ! git rebase "upstream/${{ steps.upstream.outputs.tag }}"; then
+            echo "::error::Conflict while replaying custom commits. Resolve it locally with scripts/custom-update.sh."
+            git rebase --abort || true
+            exit 1
+          fi
+          git push --force-with-lease origin custom
+
+      - name: Set up toolchain
+        if: steps.upstream.outputs.skip != 'true'
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Set up Rust
+        if: steps.upstream.outputs.skip != 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Build the macOS app
+        if: steps.upstream.outputs.skip != 'true'
+        env:
+          T3CODE_DESKTOP_PRODUCT_NAME: T3 Code (Custom)
+          T3CODE_DESKTOP_VERSION: ${{ steps.upstream.outputs.version }}
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+        run: vp run dist:desktop:dmg:arm64
+
+      - name: Publish the release
+        if: steps.upstream.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.upstream.outputs.version }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          gh release create "v$VERSION" \
+            --prerelease \
+            --target "$(git rev-parse HEAD)" \
+            --title "T3 Code (Custom) $VERSION" \
+            --notes "Official $TAG with the custom changes on top." \
+            release/*.dmg release/*.zip release/*.blockmap release/*.yml
