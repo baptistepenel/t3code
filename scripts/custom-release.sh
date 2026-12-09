@@ -43,11 +43,15 @@ hash="$(security find-identity -p codesigning "$kc" | awk '/T3 Code Custom Signi
 
 ditto -x -k "$zip" "$work/app"
 app="$work/app/T3 Code (Custom).app"
-# Keeps this app's data apart from the official one, so both can run side by side.
 plist="$app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" "$plist" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:T3CODE_PROFILE string custom" "$plist" 2>/dev/null \
-  || /usr/libexec/PlistBuddy -c "Set :LSEnvironment:T3CODE_PROFILE custom" "$plist"
+# Opt-in (CUSTOM_PROFILE=custom): keeps this app's data apart so it can run beside the official one.
+if [[ -n "${CUSTOM_PROFILE:-}" ]]; then
+  /usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" "$plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :LSEnvironment:T3CODE_PROFILE string $CUSTOM_PROFILE" "$plist" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Set :LSEnvironment:T3CODE_PROFILE $CUSTOM_PROFILE" "$plist"
+fi
+# The official app caches its downloads in the same folder; a separate one keeps the two from picking up each other's update.
+sed -i '' 's/^updaterCacheDirName:.*/updaterCacheDirName: t3code-custom-updater/' "$app/Contents/Resources/app-update.yml"
 # macOS only installs an update signed like the running app; one identity gives every build the same requirement.
 codesign --force --deep --sign "$hash" --keychain "$kc" "$app"
 codesign --verify --deep --strict "$app"
