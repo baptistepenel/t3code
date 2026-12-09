@@ -74,8 +74,8 @@ it("shows every window per provider, Claude above Codex, and opens Usage when cl
 
   await expect.element(screen.getByText("Claude")).toBeVisible();
   await expect.element(screen.getByText("Codex")).toBeVisible();
-  expect(screen.getByRole("img", { name: /5-hour: 20% used/ }).elements()).toHaveLength(2);
-  expect(screen.getByRole("img", { name: /Weekly: 75% used/ }).elements()).toHaveLength(2);
+  expect(screen.getByRole("img", { name: /5-hour: 80% left/ }).elements()).toHaveLength(2);
+  expect(screen.getByRole("img", { name: /Weekly: 25% left/ }).elements()).toHaveLength(2);
 
   const claude = screen.getByText("Claude").element().getBoundingClientRect();
   const codex = screen.getByText("Codex").element().getBoundingClientRect();
