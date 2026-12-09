@@ -5,10 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+REPO="$(git remote get-url origin | sed -E 's#.*github.com[:/]##; s#\.git$##')"
 tag="$(git ls-remote --tags --refs upstream 'v*-nightly.*' | sed 's#.*refs/tags/##' | sort -V | tail -1)"
 version="${tag#v}"
-mine="$(gh release list --repo "$REPO" --limit 50 --json tagName --jq '.[].tagName' | sed 's/^v//' | sort -V | tail -1)"
+mine="$(gh release list --repo "$REPO" --limit 50 --json tagName --jq '.[].tagName' | sed 's/^v//' | grep -E -- '-nightly\.[0-9]{8}\.[0-9]+$' | sort -V | tail -1)"
 echo "Latest official nightly: $version"
 echo "Latest custom release:   ${mine:-none}"
 if [[ -n "$mine" && "$(printf '%s\n%s\n' "$version" "$mine" | sort -V | tail -1)" == "$mine" ]]; then
