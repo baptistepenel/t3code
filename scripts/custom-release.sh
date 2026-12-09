@@ -10,7 +10,11 @@ VERSION="${1:?usage: custom-release.sh <version> [official-tag]}"
 TAG="${2:-v$VERSION}"
 REPO="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 KEYS="$HOME/.t3-custom-signing"
-export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PWD/node_modules/.bin:$PATH"
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PWD/node_modules/.bin:$KEYS/pnpm/node_modules/.bin:$PATH"
+# The build needs the pnpm version the repo pins; fetch it once if this machine lacks it.
+if ! command -v pnpm >/dev/null 2>&1; then
+  npm install --silent --prefix "$KEYS/pnpm" "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+fi
 
 # Signing identity: CI passes it as secrets, a local run reads it from ~/.t3-custom-signing.
 if [[ -n "${P12_BASE64:-}" ]]; then
