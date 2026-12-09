@@ -10,6 +10,7 @@ import { useGT } from "gt-react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { environmentPresentations } from "../../state/presentation";
 import { providerClients } from "../settings/providerDriverMeta";
+import { ClaudeAI, OpenAI } from "../Icons";
 import { barColor } from "../usage/UsageLimits";
 import { useSidebarMobile } from "../ui/sidebar";
 
@@ -22,6 +23,7 @@ interface UsageRow {
 
 interface UsageSection {
   readonly key: string;
+  readonly driver: string;
   readonly label: string;
   readonly plan: string | null;
   readonly color: string;
@@ -80,6 +82,7 @@ export function SidebarProviderUsage() {
     const plan = pool.accounts.find((account) => account.plan)?.plan;
     sections.push({
       key: `provider:${pool.driver}`,
+      driver: pool.driver,
       label: providerClients.get(pool.driver)?.label ?? String(pool.driver),
       plan: plan ? shortPlan(plan) : null,
       color: barColor(pool.driver),
@@ -91,22 +94,30 @@ export function SidebarProviderUsage() {
 
   return (
     <ul className="flex w-full shrink-0 flex-col gap-1.5 px-2 pb-2">
-      {sections.map(({ key, label, plan, color, rows }) => (
+      {sections.map(({ key, driver, label, plan, color, rows }) => (
         <li key={key} className="min-w-0">
           <button
             type="button"
             onClick={onOpenUsage}
             aria-label={gt`${{ label }} usage`}
-            className="group flex w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs transition-[background-color,border-color,transform] duration-150 hover:-translate-y-px hover:border-foreground/25 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none active:translate-y-0"
+            className="group flex w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors duration-150 hover:border-foreground/25 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
           >
-            <span className="flex min-w-0 items-center gap-1.5">
+            <span className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
-                className="size-2 shrink-0 rounded-full"
+                className="flex size-5 shrink-0 items-center justify-center rounded-full"
                 style={{ backgroundColor: color }}
-              />
-              <span className="shrink-0 text-sm font-semibold">{label}</span>
-              {plan ? <span className="truncate text-muted-foreground">{plan}</span> : null}
+              >
+                {driver === "claudeAgent" ? (
+                  <ClaudeAI className="size-3 fill-white" />
+                ) : (
+                  <OpenAI className="size-3 text-background" />
+                )}
+              </span>
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="shrink-0 text-sm font-semibold">{label}</span>
+                {plan ? <span className="truncate text-muted-foreground">{plan}</span> : null}
+              </span>
             </span>
             {rows.map(({ id, label: rowLabel, used, reset }) => (
               <span
