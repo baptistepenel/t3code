@@ -11,7 +11,7 @@ echo "Latest official nightly: $tag"
 echo "Custom commits: $(git rev-list --count "upstream/$tag..custom")"
 
 git checkout custom
-if git rebase "upstream/$tag"; then
+if git rebase --autostash "upstream/$tag"; then
   echo "Done. Push with: git push --force-with-lease origin custom"
 else
   echo "Conflict. Fix the files, then 'git add' them and 'git rebase --continue'."
