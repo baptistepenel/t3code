@@ -21,10 +21,13 @@ else
   p12_password="$(cat "$KEYS/p12-password.txt")"
 fi
 
-T3CODE_DESKTOP_PRODUCT_NAME="T3 Code (Custom)" \
-T3CODE_DESKTOP_VERSION="$VERSION" \
-T3CODE_DESKTOP_UPDATE_REPOSITORY="$REPO" \
-  vp run dist:desktop:dmg:arm64
+# SKIP_BUILD=1 reuses the build already in release/ (to retry packaging only).
+if [[ -z "${SKIP_BUILD:-}" ]]; then
+  T3CODE_DESKTOP_PRODUCT_NAME="T3 Code (Custom)" \
+  T3CODE_DESKTOP_VERSION="$VERSION" \
+  T3CODE_DESKTOP_UPDATE_REPOSITORY="$REPO" \
+    vp run dist:desktop:dmg:arm64
+fi
 
 cd release
 zip="T3-Code-$VERSION-arm64.zip"
@@ -41,7 +44,10 @@ hash="$(security find-identity -p codesigning "$kc" | awk '/T3 Code Custom Signi
 ditto -x -k "$zip" "$work/app"
 app="$work/app/T3 Code (Custom).app"
 # Keeps this app's data apart from the official one, so both can run side by side.
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" -c "Add :LSEnvironment:T3CODE_PROFILE string custom" "$app/Contents/Info.plist"
+plist="$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" "$plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :LSEnvironment:T3CODE_PROFILE string custom" "$plist" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :LSEnvironment:T3CODE_PROFILE custom" "$plist"
 # macOS only installs an update signed like the running app; one identity gives every build the same requirement.
 codesign --force --deep --sign "$hash" --keychain "$kc" "$app"
 codesign --verify --deep --strict "$app"
