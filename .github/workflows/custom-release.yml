@@ -52,7 +52,7 @@ jobs:
           version="${tag#v}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          mine="$(gh release list --limit 50 --json tagName --jq '.[].tagName' | sed 's/^v//' | sort -V | tail -1)"
+          mine="$(gh release list --limit 50 --json tagName --jq '.[].tagName' | sed 's/^v//' | grep -E -- '-nightly\.[0-9]{8}\.[0-9]+$' | sort -V | tail -1)"
           if [[ -n "$mine" && "$(printf '%s\n%s\n' "$version" "$mine" | sort -V | tail -1)" == "$mine" ]]; then
             echo "Custom release $mine is already at least as recent as $version; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
