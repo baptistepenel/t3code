@@ -86,6 +86,39 @@ jobs:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
         run: vp run dist:desktop:dmg:arm64
 
+      - name: Sign the app with the stable custom identity
+        if: steps.upstream.outputs.skip != 'true'
+        env:
+          P12_BASE64: ${{ secrets.CUSTOM_SIGN_P12 }}
+          P12_PASSWORD: ${{ secrets.CUSTOM_SIGN_PASSWORD }}
+          VERSION: ${{ steps.upstream.outputs.version }}
+        run: |
+          # macOS only installs an update signed like the running app. The self-signed
+          # identity gives every build the same requirement; an ad hoc one does not.
+          set -euo pipefail
+          cd release
+          zip="T3-Code-$VERSION-arm64.zip"
+          kc="$RUNNER_TEMP/custom-sign.keychain-db"
+          pw="$(uuidgen)"
+          printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/custom-sign.p12"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security import "$RUNNER_TEMP/custom-sign.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc" >/dev/null
+          hash="$(security find-identity -p codesigning "$kc" | awk '/T3 Code Custom Signing/{print $2; exit}')"
+          rm -rf unpacked && mkdir unpacked && ditto -x -k "$zip" unpacked
+          codesign --force --deep --sign "$hash" --keychain "$kc" "unpacked/T3 Code (Custom).app"
+          codesign --verify --deep --strict "unpacked/T3 Code (Custom).app"
+          rm "$zip" "$zip.blockmap" ./*.dmg ./*.dmg.blockmap
+          ditto -c -k --sequesterRsrc --keepParent "unpacked/T3 Code (Custom).app" "$zip"
+          sha="$(openssl dgst -sha512 -binary "$zip" | base64)"
+          size="$(stat -f%z "$zip")"
+          released="$(grep '^releaseDate' nightly-mac.yml)"
+          printf 'version: %s\nfiles:\n  - url: %s\n    sha512: %s\n    size: %s\npath: %s\nsha512: %s\n%s\n' \
+            "$VERSION" "$zip" "$sha" "$size" "$zip" "$sha" "$released" > nightly-mac.yml
+          rm -rf unpacked
+
       - name: Publish the release
         if: steps.upstream.outputs.skip != 'true'
         env:
@@ -98,4 +131,4 @@ jobs:
             --target "$(git rev-parse HEAD)" \
             --title "T3 Code (Custom) $VERSION" \
             --notes "Official $TAG with the custom changes on top." \
-            release/*.dmg release/*.zip release/*.blockmap release/*.yml
+            "release/T3-Code-$VERSION-arm64.zip" release/nightly-mac.yml
