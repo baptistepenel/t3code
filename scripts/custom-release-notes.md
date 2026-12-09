@@ -1,0 +1,1 @@
+- **Usage cards in the sidebar.** Claude and Codex each get a card under the header with what is left of their 5-hour and weekly quotas. Click one to open Usage.

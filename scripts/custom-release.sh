@@ -4,6 +4,7 @@
 # runnable by hand: scripts/custom-release.sh 0.1.16-nightly.20261209.5967
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ROOT="$PWD"
 
 VERSION="${1:?usage: custom-release.sh <version> [official-tag]}"
 TAG="${2:-v$VERSION}"
@@ -67,9 +68,17 @@ rm -rf "$PWD/T3 Code (Custom).app"
 cp -R "$app" "$PWD/T3 Code (Custom).app"
 rm -rf "$work"
 
+# Notes: the official ones for this version, with the custom additions on top, so the update panel shows both.
+official_version="${TAG#v}"
+notes="$(gh release view "$TAG" --repo pingdotgg/t3code --json body --jq .body 2>/dev/null || true)"
+if [[ -n "$notes" ]]; then
+  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v add="$(cat "$ROOT/scripts/custom-release-notes.md")" '{print} !done && $0=="" {print add; done=1}')"
+else
+  notes="Official $TAG with the custom changes on top."
+fi
 # Targets the official commit: a tag on a commit that edits workflow files needs a token scope most tokens lack.
 gh release create "v$VERSION" --repo "$REPO" --prerelease --target "$(git rev-parse "upstream/${TAG}^{commit}")" \
   --title "T3 Code (Custom) $VERSION" \
-  --notes "Official $TAG with the custom changes on top." \
+  --notes "$notes" \
   "$zip" nightly-mac.yml
 echo "Published v$VERSION. Signed app kept at release/T3 Code (Custom).app"
