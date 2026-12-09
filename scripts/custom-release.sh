@@ -63,10 +63,12 @@ released="$(grep '^releaseDate' nightly-mac.yml)"
 printf 'version: %s\nfiles:\n  - url: %s\n    sha512: %s\n    size: %s\npath: %s\nsha512: %s\n%s\n' \
   "$VERSION" "$zip" "$sha" "$size" "$zip" "$sha" "$released" > nightly-mac.yml
 security delete-keychain "$kc" || true
+rm -rf "$PWD/T3 Code (Custom).app"
 cp -R "$app" "$PWD/T3 Code (Custom).app"
 rm -rf "$work"
 
-gh release create "v$VERSION" --repo "$REPO" --prerelease --target "$(git rev-parse HEAD)" \
+# Targets the official commit: a tag on a commit that edits workflow files needs a token scope most tokens lack.
+gh release create "v$VERSION" --repo "$REPO" --prerelease --target "$(git rev-parse "upstream/${TAG}^{commit}")" \
   --title "T3 Code (Custom) $VERSION" \
   --notes "Official $TAG with the custom changes on top." \
   "$zip" nightly-mac.yml
