@@ -41,6 +41,7 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
+import { CustomUpdateCard } from "../../custom/CustomUpdateCard";
 import { SidebarProviderUsage } from "./SidebarProviderUsage";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
@@ -111,6 +112,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     <>
       <SidebarChromeHeaderBase isElectron={isElectron} />
       <SidebarProviderUsage />
+      <CustomUpdateCard />
     </>
   );
 });
