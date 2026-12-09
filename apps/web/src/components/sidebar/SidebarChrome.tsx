@@ -39,13 +39,14 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
+import { SidebarProviderUsage } from "./SidebarProviderUsage";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-export const SidebarChromeHeader = memo(function SidebarChromeHeader({
+const SidebarChromeHeaderBase = memo(function SidebarChromeHeaderBase({
   isElectron,
 }: {
   isElectron: boolean;
@@ -96,6 +97,19 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         ) : null}
       </div>
     </div>
+  );
+});
+
+export const SidebarChromeHeader = memo(function SidebarChromeHeader({
+  isElectron,
+}: {
+  isElectron: boolean;
+}) {
+  return (
+    <>
+      <SidebarChromeHeaderBase isElectron={isElectron} />
+      <SidebarProviderUsage />
+    </>
   );
 });
 
