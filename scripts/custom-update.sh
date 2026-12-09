@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 git fetch --quiet upstream main
-git fetch --quiet upstream "+refs/tags/v*-nightly.*:refs/tags/upstream/v*-nightly.*" || true
-tag="$(git tag -l 'upstream/v*-nightly.*' | sed 's#^upstream/##' | sort -V | tail -1)"
+tag="$(git ls-remote --tags --refs upstream 'v*-nightly.*' | sed 's#.*refs/tags/##' | sort -V | tail -1)"
+git fetch --quiet --no-tags upstream "refs/tags/${tag}:refs/tags/upstream/${tag}"
 echo "Latest official nightly: $tag"
 echo "Custom commits: $(git rev-list --count "upstream/$tag..custom")"
 

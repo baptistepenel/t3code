@@ -42,12 +42,13 @@ jobs:
         run: |
           git remote add upstream https://github.com/pingdotgg/t3code.git
           git fetch --quiet --no-tags upstream main
-          git fetch --quiet upstream "+refs/tags/v*-nightly.*:refs/tags/upstream/v*-nightly.*" || true
-          tag="$REQUESTED"
-          if [[ -z "$tag" ]]; then
-            tag="$(git tag -l 'upstream/v*-nightly.*' | sed 's#^upstream/##' | sort -V | tail -1)"
+          if [[ -z "$REQUESTED" ]]; then
+            tag="$(git ls-remote --tags --refs upstream 'v*-nightly.*' | sed 's#.*refs/tags/##' | sort -V | tail -1)"
+          else
+            tag="$REQUESTED"
           fi
           if [[ -z "$tag" ]]; then echo "No official nightly tag found." >&2; exit 1; fi
+          git fetch --quiet --no-tags upstream "refs/tags/${tag}:refs/tags/upstream/${tag}"
           version="${tag#v}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
