@@ -8,7 +8,7 @@ ROOT="$PWD"
 
 VERSION="${1:?usage: custom-release.sh <version> [official-tag]}"
 TAG="${2:-v$VERSION}"
-REPO="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
+REPO="${GITHUB_REPOSITORY:-$(git remote get-url origin | sed -E 's#.*github.com[:/]##; s#\.git$##')}"
 KEYS="$HOME/.t3-custom-signing"
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PWD/node_modules/.bin:$KEYS/pnpm/node_modules/.bin:$PATH"
 # The build needs the pnpm version the repo pins; fetch it once if this machine lacks it.
