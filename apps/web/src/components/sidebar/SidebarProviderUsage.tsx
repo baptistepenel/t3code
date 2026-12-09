@@ -17,7 +17,7 @@ import { useSidebarMobile } from "../ui/sidebar";
 interface UsageRow {
   readonly id: string;
   readonly label: string;
-  readonly used: number;
+  readonly left: number;
   readonly reset: string | null;
 }
 
@@ -30,9 +30,9 @@ interface UsageSection {
   readonly rows: readonly UsageRow[];
 }
 
-function fillClass(used: number): string {
-  if (used >= 90) return "bg-red-400";
-  if (used >= 70) return "bg-amber-400";
+function fillClass(left: number): string {
+  if (left <= 10) return "bg-red-400";
+  if (left <= 30) return "bg-amber-400";
   return "bg-emerald-400";
 }
 
@@ -74,7 +74,7 @@ export function SidebarProviderUsage() {
       return {
         id: window.id,
         label: window.label,
-        used: Math.round(window.usedPercent),
+        left: Math.round(window.remainingPercent),
         reset: nextReset ? compactDuration(nextReset.at - now) : null,
       };
     });
@@ -119,14 +119,14 @@ export function SidebarProviderUsage() {
                 {plan ? <span className="truncate text-muted-foreground">{plan}</span> : null}
               </span>
             </span>
-            {rows.map(({ id, label: rowLabel, used, reset }) => (
+            {rows.map(({ id, label: rowLabel, left, reset }) => (
               <span
                 key={id}
                 role="img"
                 aria-label={
                   reset
-                    ? gt`${{ rowLabel }}: ${{ used }}% used, resets in ${{ reset }}`
-                    : gt`${{ rowLabel }}: ${{ used }}% used`
+                    ? gt`${{ rowLabel }}: ${{ left }}% left, resets in ${{ reset }}`
+                    : gt`${{ rowLabel }}: ${{ left }}% left`
                 }
                 className="flex w-full min-w-0 flex-col gap-1"
               >
@@ -135,15 +135,15 @@ export function SidebarProviderUsage() {
                     {rowLabel}
                     {reset ? <span className="text-muted-foreground/60"> · {reset}</span> : null}
                   </span>
-                  <span className="shrink-0 font-semibold">{used}%</span>
+                  <span className="shrink-0 font-semibold">{left}%</span>
                 </span>
                 <span
                   aria-hidden
                   className="block h-1 w-full overflow-hidden rounded-full bg-muted group-hover:bg-background"
                 >
                   <span
-                    className={`block h-full rounded-full ${fillClass(used)}`}
-                    style={{ width: `${Math.min(100, Math.max(used, 1))}%` }}
+                    className={`block h-full rounded-full ${fillClass(left)}`}
+                    style={{ width: `${Math.min(100, Math.max(left, 1))}%` }}
                   />
                 </span>
               </span>
