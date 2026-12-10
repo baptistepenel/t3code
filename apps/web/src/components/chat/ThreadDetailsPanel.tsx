@@ -39,6 +39,7 @@ import {
   THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
+import { ThreadBrowserPanel } from "../../custom/ThreadBrowserPanel";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -317,6 +318,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+            ) : null,
+          browser:
+            density === "full" && !props.draftId && visible.browser ? (
+              <ThreadBrowserPanel environmentId={props.environmentId} threadId={props.threadId} />
             ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (
