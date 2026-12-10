@@ -299,6 +299,8 @@ export interface DesktopUpdateState {
   channelBlockedByPolicy?: true;
   /** The check failed only because this build's track differs from the saved `channel`. */
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
+  /** Fork only: the offer is an official nightly that this Mac builds with the custom changes. */
+  customBuild?: true;
 }
 
 export interface DesktopUpdateReleaseNote {

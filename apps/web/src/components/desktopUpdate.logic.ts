@@ -9,6 +9,7 @@ import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
+import { customBuildTitle } from "../custom/customUpdateCopy";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
@@ -115,6 +116,8 @@ export function getDesktopUpdateButtonTooltip(
   state: DesktopUpdateState,
   resolve: MessageResolver = m,
 ): string {
+  const custom = customBuildTitle(state, resolve);
+  if (custom !== null) return custom;
   if (
     state.notAppliedVersion !== undefined &&
     (state.status === "available" || state.status === "downloaded") &&
@@ -194,6 +197,8 @@ export function getDesktopUpdateCardTitle(
   state: DesktopUpdateState,
   resolve: MessageResolver = m,
 ): string {
+  const custom = customBuildTitle(state, resolve);
+  if (custom !== null) return custom;
   if (
     state.errorContext === null &&
     state.notAppliedVersion !== getDesktopUpdateDownloadedVersion(state)

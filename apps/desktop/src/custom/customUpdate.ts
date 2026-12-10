@@ -7,7 +7,10 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import type { DesktopUpdateReleaseNote } from "@t3tools/contracts";
 import * as Electron from "electron";
+
+import { normalizeDesktopUpdateReleaseNotes } from "../updates/releaseNotes.ts";
 
 const OFFICIAL_REPOSITORY = "pingdotgg/t3code";
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -20,13 +23,16 @@ export type CustomUpdateStep = "sync" | "build" | "package" | "sign" | "publish"
 export interface CustomUpdateState {
   readonly phase: CustomUpdatePhase;
   readonly version: string | null;
-  readonly notes: readonly string[];
+  /** The official release notes, shaped like the update bubble's own. */
+  readonly releaseNotes: readonly DesktopUpdateReleaseNote[];
+  readonly omittedReleaseCount: number;
   readonly step: CustomUpdateStep | null;
 }
 
 interface ReleaseSummary {
   readonly version: string;
-  readonly notes: readonly string[];
+  readonly body: string;
+  readonly publishedAt: string | undefined;
 }
 
 export function parseNightly(version: string): readonly number[] | null {
@@ -44,17 +50,6 @@ export function compareNightly(a: string, b: string): number {
     if (difference !== 0) return difference;
   }
   return 0;
-}
-
-/** The headline of each bullet of a GitHub release body: "- **Title.** text" gives "Title". */
-export function parseReleaseHeadlines(body: string, limit = 4): readonly string[] {
-  const headlines: string[] = [];
-  for (const line of body.split("\n")) {
-    const match = /^\s*[-*]\s+\*\*(.+?)\*\*/.exec(line);
-    if (match?.[1]) headlines.push(match[1].replace(/[.:]\s*$/, ""));
-    if (headlines.length >= limit) break;
-  }
-  return headlines;
 }
 
 /** Maps the build log to the step the sidebar names. */
@@ -105,6 +100,7 @@ async function latestNightly(
     readonly tag_name?: string;
     readonly body?: string | null;
     readonly draft?: boolean;
+    readonly published_at?: string | null;
     readonly assets?: ReadonlyArray<{ readonly name?: string }>;
   }>;
   let best: ReleaseSummary | null = null;
@@ -114,13 +110,25 @@ async function latestNightly(
     if (requireMacArchive && !release.assets?.some((asset) => asset.name?.endsWith("-arm64.zip")))
       continue;
     if (!best || compareNightly(version, best.version) > 0) {
-      best = { version, notes: parseReleaseHeadlines(release.body ?? "") };
+      best = {
+        version,
+        body: release.body ?? "",
+        publishedAt: release.published_at ?? undefined,
+      };
     }
   }
   return best;
 }
 
-let state: CustomUpdateState = { phase: "idle", version: null, notes: [], step: null };
+const IDLE: CustomUpdateState = {
+  phase: "idle",
+  version: null,
+  releaseNotes: [],
+  omittedReleaseCount: 0,
+  step: null,
+};
+
+let state: CustomUpdateState = IDLE;
 let monitor: ReturnType<typeof setInterval> | null = null;
 
 function publish(next: CustomUpdateState): void {
@@ -171,17 +179,23 @@ async function check(): Promise<CustomUpdateState> {
   try {
     const official = await latestNightly(OFFICIAL_REPOSITORY, true);
     if (!official || compareNightly(official.version, Electron.app.getVersion()) <= 0) {
-      publish({ phase: "idle", version: null, notes: [], step: null });
+      publish(IDLE);
       return state;
     }
     // A build of this version may already be waiting on the fork: the normal bubble handles that.
     const fork = forkRepository();
     const mine = fork ? await latestNightly(fork, false) : null;
     if (mine && compareNightly(mine.version, official.version) >= 0) {
-      publish({ phase: "idle", version: null, notes: [], step: null });
+      publish(IDLE);
       return state;
     }
-    publish({ phase: "available", version: official.version, notes: official.notes, step: null });
+    const notes = normalizeDesktopUpdateReleaseNotes(
+      official.body,
+      official.version,
+      "nightly",
+      official.publishedAt,
+    );
+    publish({ ...notes, phase: "available", version: official.version, step: null });
   } catch {
     // Offline or rate limited: keep the last state and try again at the next interval.
   }

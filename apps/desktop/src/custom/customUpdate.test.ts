@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { compareNightly, parseReleaseHeadlines, stepFromLog } from "./customUpdate.ts";
+import { compareNightly, stepFromLog } from "./customUpdate.ts";
 
 describe("compareNightly", () => {
   it("orders by date then build number", () => {
@@ -15,13 +15,6 @@ describe("compareNightly", () => {
 
   it("treats non-nightly versions as equal", () => {
     expect(compareNightly("0.1.16", "0.1.16-nightly.20261209.5968")).toBe(0);
-  });
-});
-
-describe("parseReleaseHeadlines", () => {
-  it("keeps the bold lead of each bullet", () => {
-    const body = "Nightly\n\n- **Usage cards.** Click one.\n- plain line\n* **Faster start**: yes";
-    expect(parseReleaseHeadlines(body)).toEqual(["Usage cards", "Faster start"]);
   });
 });
 
