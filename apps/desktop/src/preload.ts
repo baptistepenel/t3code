@@ -122,6 +122,12 @@ contextBridge.exposeInMainWorld("customUpdate", {
   },
 });
 
+// Fork only: see custom/browserAccounts.ts.
+contextBridge.exposeInMainWorld("customBrowser", {
+  accounts: (input: { environmentId: string; profileId?: string }) =>
+    ipcRenderer.invoke("custom-browser:accounts", input),
+});
+
 contextBridge.exposeInMainWorld("desktopBridge", {
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
