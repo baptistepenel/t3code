@@ -91,4 +91,28 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
       },
     ]);
   });
+
+  it("keeps a fork release's custom changes apart from the official ones", () => {
+    const notes = normalizeDesktopUpdateReleaseNotes(
+      [
+        "**v1.0.0-nightly.20261210.1** · 3 changes from 2 contributors",
+        "",
+        "### Your changes",
+        "- **Usage cards.** In the sidebar.",
+        "",
+        "### Official changes",
+        "- **Faster.** Starts quicker.",
+        "",
+        "<details>",
+        "<summary>Full changelog</summary>",
+        "</details>",
+      ].join("\n"),
+      "1.0.0-nightly.20261210.1",
+      "nightly",
+    );
+    expect(notes.releaseNotes[0]).toMatchObject({
+      items: ["**Faster.** Starts quicker."],
+      customItems: ["**Usage cards.** In the sidebar."],
+    });
+  });
 });

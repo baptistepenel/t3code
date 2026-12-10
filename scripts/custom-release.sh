@@ -72,11 +72,12 @@ rm -rf "$PWD/T3 Code (Custom).app"
 cp -R "$app" "$PWD/T3 Code (Custom).app"
 rm -rf "$work"
 
-# Notes: the official ones for this version, with the custom additions on top, so the update panel shows both.
+# Notes: the official ones for this version, with the custom changes on top, so the update bubble shows both.
 official_version="${TAG#v}"
 notes="$(gh release view "$TAG" --repo pingdotgg/t3code --json body --jq .body 2>/dev/null || true)"
 if [[ -n "$notes" ]]; then
-  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v addfile="$ROOT/scripts/custom-release-notes.md" '{print} !done && $0=="" {while ((getline line < addfile) > 0) print line; done=1}')"
+  # The custom changes get their own heading, which the update bubble shows in a box of their own.
+  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v addfile="$ROOT/scripts/custom-release-notes.md" '{print} !done && $0=="" {print "### Your changes"; while ((getline line < addfile) > 0) print line; print ""; print "### Official changes"; done=1}')"
 else
   notes="Official $TAG with the custom changes on top."
 fi
