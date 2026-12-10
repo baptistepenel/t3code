@@ -71,7 +71,7 @@ export function CustomUpdateCard() {
     package: gt`Packaging the app…`,
     sign: gt`Signing the app…`,
     publish: gt`Publishing your version…`,
-    missing: gt`The t3code folder was not found in Documents.`,
+    missing: gt`The t3code folder was not found in Developer.`,
   } as const;
   const version = state.version ?? "";
 

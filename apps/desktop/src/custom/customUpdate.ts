@@ -75,7 +75,7 @@ function stateDirectory(): string {
 function projectDirectory(): string {
   return (
     process.env.T3CODE_CUSTOM_PROJECT_DIR?.trim() ||
-    NodePath.join(NodeOS.homedir(), "Documents", "t3code")
+    NodePath.join(NodeOS.homedir(), "Developer", "t3code")
   );
 }
 
