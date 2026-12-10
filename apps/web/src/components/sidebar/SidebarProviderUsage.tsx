@@ -58,7 +58,8 @@ export function SidebarProviderUsage() {
     void navigate({ to: "/usage" });
   };
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const now = Date.parse(useNowMinute());
+  // The tick is UTC without its offset; read bare, it would parse as local time.
+  const now = Date.parse(`${useNowMinute()}:00Z`);
   const sections: UsageSection[] = [];
 
   const accounts = collectLimitAccounts(presentations).filter(
