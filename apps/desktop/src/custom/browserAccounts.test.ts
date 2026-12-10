@@ -17,17 +17,17 @@ describe("partitionFor", () => {
 });
 
 describe("detectAccounts", () => {
-  it("finds signed-in services and the names some cookies carry", () => {
+  it("finds signed-in services and leaves out non-social sites", () => {
     const accounts = detectAccounts([
       { name: "sessionid", value: "x", domain: ".tiktok.com" },
       { name: "user_session", value: "y", domain: "github.com" },
-      { name: "dotcom_user", value: "octocat", domain: ".github.com" },
+      { name: "auth_token", value: "y", domain: ".x.com" },
       { name: "sessionid", value: "", domain: ".instagram.com" },
       { name: "li_at", value: "z", domain: ".notlinkedin.com" },
     ]);
     expect(accounts).toEqual([
       { service: "TikTok", domain: "tiktok.com", name: null },
-      { service: "GitHub", domain: "github.com", name: "octocat" },
+      { service: "X", domain: "x.com", name: null },
     ]);
   });
 });
