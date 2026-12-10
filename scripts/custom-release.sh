@@ -76,7 +76,7 @@ rm -rf "$work"
 official_version="${TAG#v}"
 notes="$(gh release view "$TAG" --repo pingdotgg/t3code --json body --jq .body 2>/dev/null || true)"
 if [[ -n "$notes" ]]; then
-  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v add="$(cat "$ROOT/scripts/custom-release-notes.md")" '{print} !done && $0=="" {print add; done=1}')"
+  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v addfile="$ROOT/scripts/custom-release-notes.md" '{print} !done && $0=="" {while ((getline line < addfile) > 0) print line; done=1}')"
 else
   notes="Official $TAG with the custom changes on top."
 fi
