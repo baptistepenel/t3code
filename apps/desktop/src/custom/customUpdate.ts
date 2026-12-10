@@ -74,6 +74,21 @@ function projectDirectory(): string {
   );
 }
 
+/** The custom changes the build will add, as custom-release.sh lists them in the release. */
+function readCustomNotes(): readonly string[] {
+  try {
+    return NodeFS.readFileSync(
+      NodePath.join(projectDirectory(), "scripts", "custom-release-notes.md"),
+      "utf8",
+    )
+      .split("\n")
+      .filter((line) => /^\s*[-*]\s+/.test(line))
+      .map((line) => line.replace(/^\s*[-*]\s+/, "").trim());
+  } catch {
+    return [];
+  }
+}
+
 function forkRepository(): string | null {
   try {
     const feed = NodeFS.readFileSync(
@@ -195,7 +210,11 @@ async function check(): Promise<CustomUpdateState> {
       "nightly",
       official.publishedAt,
     );
-    publish({ ...notes, phase: "available", version: official.version, step: null });
+    const customItems = readCustomNotes();
+    const releaseNotes = notes.releaseNotes.map((note, index) =>
+      index === 0 && customItems.length > 0 ? { ...note, customItems } : note,
+    );
+    publish({ ...notes, releaseNotes, phase: "available", version: official.version, step: null });
   } catch {
     // Offline or rate limited: keep the last state and try again at the next interval.
   }
