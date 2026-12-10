@@ -27,6 +27,7 @@ vi.mock("../previewStateStore", () => ({
       b: tab("b", "https://github.com/baptistepenel/t3code", "baptistepenel/t3code", "work"),
       c: tab("c", "http://localhost:5173/", "Vinted Offre — dev"),
     },
+    activeTabId: "a",
     suppressedTabIds: new Set(),
     desktopByTabId: {
       a: { favicon: { dataUrl: icon("#111", "T") } },
@@ -40,7 +41,7 @@ vi.mock("../hooks/useSettings", () => ({
     select({ browserProfiles: [{ id: "work", name: "Pro", kind: "persistent" }] }),
 }));
 
-it("shows each profile the thread uses with its social accounts", async () => {
+it("shows the active tab's profile with its social accounts", async () => {
   window.customBrowser = {
     accounts: async ({ profileId }) =>
       profileId === "work"
@@ -60,6 +61,9 @@ it("shows each profile the thread uses with its social accounts", async () => {
   );
   await expect.element(screen.getByText("@baptiste.design")).toBeVisible();
   await expect.element(screen.getByText("Pro")).toBeVisible();
-  await expect.element(screen.getByText("Default")).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Default");
   expect(screen.container.textContent).not.toContain("localhost");
+  await screen.getByRole("button", { name: "Browser profile: Pro" }).click();
+  await expect.element(screen.getByRole("menuitemradio", { name: "Incognito" })).toBeVisible();
+  await expect.element(screen.getByRole("menuitemradio", { name: "Default" })).toBeVisible();
 });
