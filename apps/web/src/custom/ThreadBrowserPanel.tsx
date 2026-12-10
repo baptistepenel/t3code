@@ -9,7 +9,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { GlobeIcon, HatGlassesIcon, UserRoundIcon } from "lucide-react";
+import { HatGlassesIcon, UserRoundIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useClientSettings } from "../hooks/useSettings";
@@ -33,21 +33,6 @@ interface CustomBrowserBridge {
 declare global {
   interface Window {
     customBrowser?: CustomBrowserBridge;
-  }
-}
-
-interface TabRow {
-  readonly tabId: string;
-  readonly title: string;
-  readonly host: string;
-  readonly favicon: string | null;
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
   }
 }
 
@@ -81,6 +66,7 @@ function useProfileAccounts(
   return accounts;
 }
 
+/** The browser profiles the thread's tabs use, each with the social accounts signed in to it. */
 export function ThreadBrowserPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -91,24 +77,14 @@ export function ThreadBrowserPanel(props: {
     useClientSettings((settings) => settings.browserProfiles),
   );
 
-  const byProfile = new Map<string, TabRow[]>();
+  const profileIds: string[] = [];
   const urls: string[] = [];
   for (const session of Object.values(preview.sessions)) {
     if (preview.suppressedTabIds.has(session.tabId)) continue;
-    const status = session.navStatus;
-    const url = status._tag === "Idle" ? "" : status.url;
-    urls.push(url);
+    urls.push(session.navStatus._tag === "Idle" ? "" : session.navStatus.url);
     const profileId = session.profileId ?? DEFAULT_BROWSER_PROFILE_ID;
-    const rows = byProfile.get(profileId) ?? [];
-    rows.push({
-      tabId: session.tabId,
-      title: status._tag === "Idle" ? gt`New tab` : status.title || hostOf(url),
-      host: url ? hostOf(url) : "",
-      favicon: preview.desktopByTabId[session.tabId]?.favicon?.dataUrl ?? null,
-    });
-    byProfile.set(profileId, rows);
+    if (!profileIds.includes(profileId)) profileIds.push(profileId);
   }
-  const profileIds = [...byProfile.keys()];
   const accounts = useProfileAccounts(props.environmentId, profileIds, urls.join("\n"));
 
   if (profileIds.length === 0) return null;
@@ -116,74 +92,37 @@ export function ThreadBrowserPanel(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-browser-heading"
-      title={gt({ context: "thread details section: the thread's browser tabs" })`Browser`}
+      title={gt({
+        context: "thread details section: the browser profile the thread uses",
+      })`Browser`}
     >
-      <div className="flex flex-col gap-2">
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {profileIds.map((profileId) => {
           const profile = profiles.find((candidate) => candidate.id === profileId);
-          const incognito = profileId === INCOGNITO_BROWSER_PROFILE_ID;
-          const signedIn = accounts[profileId] ?? [];
+          const Icon = profileId === INCOGNITO_BROWSER_PROFILE_ID ? HatGlassesIcon : UserRoundIcon;
           return (
-            <div key={profileId} className="flex flex-col gap-1">
-              <div className="flex min-w-0 items-center gap-2 px-2.5 text-xs">
-                {incognito ? (
-                  <HatGlassesIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-                ) : (
-                  <UserRoundIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-                )}
-                <span className="truncate font-medium text-foreground/85">
+            <li key={profileId} className="flex flex-col gap-0.5 px-2.5 py-1">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Icon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+                <span className="truncate text-sm font-medium text-foreground/85">
                   {profile?.name ?? profileId}
                 </span>
-                <span className="shrink-0 text-muted-foreground">
-                  {gt({ context: "browser profile kind" })`profile`}
+              </span>
+              {(accounts[profileId] ?? []).map((account) => (
+                <span
+                  key={account.domain}
+                  className="flex min-w-0 items-baseline gap-1.5 ps-6.5 text-xs"
+                >
+                  <span className="shrink-0 text-muted-foreground">{account.service}</span>
+                  <span className="truncate font-medium text-foreground/85">
+                    {account.name ? `@${account.name}` : gt`signed in`}
+                  </span>
                 </span>
-              </div>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {(byProfile.get(profileId) ?? []).map((tab) => (
-                  <li key={tab.tabId} className="flex min-w-0 items-center gap-2.5 px-2.5 py-1">
-                    {tab.favicon ? (
-                      <img src={tab.favicon} alt="" className="size-4 shrink-0 rounded-sm" />
-                    ) : (
-                      <GlobeIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-                    )}
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm leading-4 text-foreground/85">
-                        {tab.title}
-                      </span>
-                      {tab.host ? (
-                        <span className="truncate text-2xs leading-4 text-muted-foreground">
-                          {tab.host}
-                        </span>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {signedIn.length > 0 ? (
-                <div className="flex flex-wrap gap-1 px-2.5">
-                  <span className="sr-only">{gt`Signed in to:`}</span>
-                  {signedIn.map((account) => (
-                    <span
-                      key={account.domain}
-                      className="inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs"
-                    >
-                      <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden />
-                      <span className="font-medium">{account.service}</span>
-                      {account.name ? (
-                        <span className="truncate text-muted-foreground">@{account.name}</span>
-                      ) : null}
-                    </span>
-                  ))}
-                </div>
-              ) : window.customBrowser && !incognito ? (
-                <span className="px-2.5 text-2xs text-muted-foreground">
-                  {gt`No known account signed in.`}
-                </span>
-              ) : null}
-            </div>
+              ))}
+            </li>
           );
         })}
-      </div>
+      </ul>
     </ThreadDetailsSection>
   );
 }

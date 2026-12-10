@@ -40,14 +40,13 @@ vi.mock("../hooks/useSettings", () => ({
     select({ browserProfiles: [{ id: "work", name: "Pro", kind: "persistent" }] }),
 }));
 
-it("shows tabs by profile with their signed-in accounts", async () => {
+it("shows each profile the thread uses with its social accounts", async () => {
   window.customBrowser = {
     accounts: async ({ profileId }) =>
       profileId === "work"
         ? [
-            { service: "TikTok", domain: "tiktok.com", name: null },
-            { service: "GitHub", domain: "github.com", name: "baptistepenel" },
-            { service: "Google", domain: "google.com", name: null },
+            { service: "TikTok", domain: "tiktok.com", name: "baptiste.design" },
+            { service: "Instagram", domain: "instagram.com", name: null },
           ]
         : [],
   };
@@ -59,6 +58,8 @@ it("shows tabs by profile with their signed-in accounts", async () => {
       />
     </div>,
   );
-  await expect.element(screen.getByText("@baptistepenel")).toBeVisible();
-  await expect.element(screen.getByText("No known account signed in.")).toBeVisible();
+  await expect.element(screen.getByText("@baptiste.design")).toBeVisible();
+  await expect.element(screen.getByText("Pro")).toBeVisible();
+  await expect.element(screen.getByText("Default")).toBeVisible();
+  expect(screen.container.textContent).not.toContain("localhost");
 });
