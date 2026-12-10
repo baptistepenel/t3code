@@ -1,2 +1,2 @@
 - **Usage cards in the sidebar.** Claude and Codex each get a card under the header with what is left of their 5-hour and weekly quotas. Click one to open Usage.
-- **Browser profile in thread details.** Shows the browser profile the thread uses and the social accounts signed in to it, such as TikTok @handle.
+- **Browser profile in thread details.** Shows the browser profile the thread's tab uses, lets you switch it, and lists the social accounts signed in to it, such as TikTok @handle.
