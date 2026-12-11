@@ -1,6 +1,7 @@
-// Fork only. Shows a custom build in the regular update bubble: an official nightly newer than
-// this app reads as an available update with the official notes, and building it reads as a
-// download. Once the fork release is up, the regular updater takes over.
+// Fork only. Shows a custom build in the regular update bubble, with the regular steps: an
+// official nightly newer than this app reads as an available update with the official notes;
+// downloading prepares its sources; installing builds your version, publishes it to the fork and
+// lets the regular updater install it.
 import type { DesktopUpdateState } from "@t3tools/contracts";
 
 import type { CustomUpdateState, CustomUpdateStep } from "./customUpdate.ts";
@@ -28,7 +29,10 @@ export function mergeUpdateState(
   native: DesktopUpdateState,
   custom: CustomUpdateState | null,
 ): DesktopUpdateState {
-  if (!custom || custom.phase === "idle" || nativeIsBusy(native)) return native;
+  if (!custom || custom.phase === "idle") return native;
+  // Published: the regular updater fetches and installs the fork release, under "Installing".
+  if (custom.phase === "ready" && native.status === "error") return native;
+  if (custom.phase !== "ready" && nativeIsBusy(native)) return native;
   const offered = {
     ...native,
     availableVersion: custom.version,
@@ -37,41 +41,66 @@ export function mergeUpdateState(
     omittedReleaseCount: custom.omittedReleaseCount,
     message: null,
     errorContext: null,
+    canRetry: false,
     customBuild: true,
   } satisfies DesktopUpdateState;
   switch (custom.phase) {
     case "available":
-      return { ...offered, status: "available", downloadPercent: null, canRetry: false };
+      return { ...offered, status: "available", downloadPercent: null };
+    case "preparing":
+      return { ...offered, status: "downloading", downloadPercent: null };
+    case "prepared":
+      return {
+        ...offered,
+        status: "downloaded",
+        downloadedVersion: custom.version,
+        downloadPercent: 100,
+      };
     case "building":
       return {
         ...offered,
         status: "downloading",
+        downloadedVersion: custom.version,
         downloadPercent: STEP_PERCENT[custom.step ?? "sync"],
-        canRetry: false,
       };
     case "ready":
-      // Published; the regular updater is about to find it on the fork.
-      return { ...offered, status: "downloading", downloadPercent: 100, canRetry: false };
-    case "error":
+      return {
+        ...offered,
+        status: "downloading",
+        downloadedVersion: custom.version,
+        downloadPercent: 100,
+      };
+    case "error": {
+      const install = custom.failedAt === "build";
       return {
         ...offered,
         status: "error",
+        downloadedVersion: install ? custom.version : null,
         downloadPercent: null,
-        errorContext: "download",
+        errorContext: install ? "install" : "download",
         canRetry: true,
         message:
           custom.step === "missing"
             ? "The t3code folder was not found in ~/Developer."
-            : "Building your version failed. Details: ~/.t3-custom-signing/last-build.log",
+            : install
+              ? "Building your version failed. Details: ~/.t3-custom-signing/last-build.log"
+              : "Preparing the update failed. Details: ~/.t3-custom-signing/last-build.log",
       };
+    }
   }
 }
 
-/** Whether the bubble's download button should start the custom build instead. */
-export function shouldBuildOnDownload(
+/** Which custom run the bubble's button starts instead of the regular action, if any. */
+export function customRunFor(
+  action: "download" | "install",
   native: DesktopUpdateState | null,
   custom: CustomUpdateState | null,
-): boolean {
-  if (!custom || (custom.phase !== "available" && custom.phase !== "error")) return false;
-  return native === null || !nativeIsBusy(native);
+): "prepare" | "build" | null {
+  if (!custom || (native !== null && nativeIsBusy(native))) return null;
+  if (action === "download") {
+    const retry = custom.phase === "error" && custom.failedAt !== "build";
+    return custom.phase === "available" || retry ? "prepare" : null;
+  }
+  const retry = custom.phase === "error" && custom.failedAt === "build";
+  return custom.phase === "prepared" || retry ? "build" : null;
 }
