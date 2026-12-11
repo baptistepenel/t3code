@@ -75,9 +75,20 @@ rm -rf "$work"
 # Notes: the official ones for this version, with the custom changes on top, so the update bubble shows both.
 official_version="${TAG#v}"
 notes="$(gh release view "$TAG" --repo pingdotgg/t3code --json body --jq .body 2>/dev/null || true)"
-if [[ -n "$notes" ]]; then
+# Only the custom changes no earlier fork release listed, so the box appears only when there is something new.
+fresh="$(mktemp)"
+shipped="$(gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | .body' 2>/dev/null || true)"
+while IFS= read -r line; do
+  [[ "$line" =~ ^[-*]\  ]] || continue
+  headline="$(printf '%s' "$line" | sed -nE 's/^[-*] \*\*([^*]+)\*\*.*/\1/p')"
+  [[ -n "$headline" ]] && grep -qF "**$headline**" <<<"$shipped" && continue
+  printf '%s\n' "$line"
+done < "$ROOT/scripts/custom-release-notes.md" > "$fresh"
+if [[ -n "$notes" && -s "$fresh" ]]; then
   # The custom changes get their own heading, which the update bubble shows in a box of their own.
-  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v addfile="$ROOT/scripts/custom-release-notes.md" '{print} !done && $0=="" {print "### Your changes"; while ((getline line < addfile) > 0) print line; print ""; print "### Official changes"; done=1}')"
+  notes="$(printf '%s\n' "${notes//$official_version/$VERSION}" | awk -v addfile="$fresh" '{print} !done && $0=="" {print "### Your changes"; while ((getline line < addfile) > 0) print line; print ""; print "### Official changes"; done=1}')"
+elif [[ -n "$notes" ]]; then
+  notes="${notes//$official_version/$VERSION}"
 else
   notes="Official $TAG with the custom changes on top."
 fi

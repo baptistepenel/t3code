@@ -9,7 +9,7 @@ import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
-import { customBuildTitle } from "../custom/customUpdateCopy";
+import { customBuildConfirmation, customBuildTitle } from "../custom/customUpdateCopy";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
@@ -210,9 +210,11 @@ export function getDesktopUpdateCardTitle(
 }
 
 export function getDesktopUpdateInstallConfirmationMessage(
-  state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
+  state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion" | "customBuild">,
   resolve: MessageResolver = m,
 ): string {
+  const custom = customBuildConfirmation(state, resolve);
+  if (custom !== null) return custom;
   const version = state.downloadedVersion ?? state.availableVersion;
   return version
     ? resolve(

@@ -1,3 +1,3 @@
 - **Usage cards in the sidebar.** Claude and Codex each get a card under the header with what is left of their 5-hour and weekly quotas. Click one to open Usage.
 - **Browser profile in thread details.** Shows the browser profile the thread's tab uses, lets you switch it, and lists the social accounts signed in to it, such as TikTok @handle.
-- **Official nightlies in the update bubble.** A new official nightly shows in the usual update bubble with its notes. Click to build your version, then restart as usual.
+- **Official nightlies update in two steps.** A new official nightly shows in the usual update bubble: download it like any update, then click Build my version to build, install and restart.

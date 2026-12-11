@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { compareNightly, stepFromLog } from "./customUpdate.ts";
+import { compareNightly, stepFromLog, unreleasedCustomNotes } from "./customUpdate.ts";
 
 describe("compareNightly", () => {
   it("orders by date then build number", () => {
@@ -24,5 +24,17 @@ describe("stepFromLog", () => {
     expect(stepFromLog("[desktop-artifact] x")).toBe("build");
     expect(stepFromLog("[desktop-artifact] Building mac/dmg")).toBe("package");
     expect(stepFromLog("Published v1")).toBe("publish");
+  });
+});
+
+describe("unreleasedCustomNotes", () => {
+  it("keeps only the custom changes no fork release has listed", () => {
+    const shipped = "### Your changes\n- **Usage cards in the sidebar.** Old.";
+    expect(
+      unreleasedCustomNotes(
+        ["**Usage cards in the sidebar.** Reworded.", "**New thing.** Fresh."],
+        shipped,
+      ),
+    ).toEqual(["**New thing.** Fresh."]);
   });
 });

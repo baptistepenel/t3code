@@ -13,7 +13,7 @@ import { exposeClerkBridge } from "@clerk/electron/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 import type { CustomUpdateState } from "./custom/customUpdate.ts";
-import { mergeUpdateState, shouldBuildOnDownload } from "./custom/mergeUpdateState.ts";
+import { customRunFor, mergeUpdateState } from "./custom/mergeUpdateState.ts";
 import * as IpcChannels from "./ipc/channels.ts";
 import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
 
@@ -120,10 +120,23 @@ const emitUpdateState = () => {
   const merged = mergeUpdateState(nativeUpdateState, customUpdateState);
   for (const listener of updateListeners) listener(merged);
 };
+// After "Build my version", the regular updater downloads and installs the published fork release.
+const continueCustomInstall = () => {
+  const native = nativeUpdateState;
+  const version = customUpdateState?.version;
+  if (customUpdateState?.phase !== "ready" || !native || !version) return;
+  if (native.status === "available" && native.availableVersion === version) {
+    void ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL);
+  } else if (native.status === "downloaded" && native.downloadedVersion === version) {
+    void ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, version);
+  }
+};
 ipcRenderer.on(IpcChannels.UPDATE_STATE_CHANNEL, (_event, state: unknown) => {
   if (typeof state !== "object" || state === null) return;
+  const previous = nativeUpdateState?.status;
   nativeUpdateState = state as DesktopUpdateState;
   emitUpdateState();
+  if (nativeUpdateState.status !== previous) continueCustomInstall();
 });
 ipcRenderer.on("custom-update:state", (_event, state: CustomUpdateState) => {
   const published = state.phase === "ready" && customUpdateState?.phase !== "ready";
@@ -406,8 +419,19 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.invoke(IpcChannels.UPDATE_SET_CHANNEL_CHANNEL, { channel, minimumVersion }),
   checkForUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL),
   downloadUpdate: async () => {
-    if (!shouldBuildOnDownload(nativeUpdateState, customUpdateState)) {
+    if (customRunFor("download", nativeUpdateState, customUpdateState) === null) {
       return ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL);
+    }
+    customUpdateState = await ipcRenderer.invoke("custom-update:prepare");
+    const state = mergeUpdateState(
+      nativeUpdateState ?? (await ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL)),
+      customUpdateState,
+    );
+    return { accepted: true, completed: false, state };
+  },
+  installUpdate: async (expectedVersion) => {
+    if (customRunFor("install", nativeUpdateState, customUpdateState) === null) {
+      return ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, expectedVersion);
     }
     customUpdateState = await ipcRenderer.invoke("custom-update:build");
     const state = mergeUpdateState(
@@ -416,8 +440,6 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     );
     return { accepted: true, completed: false, state };
   },
-  installUpdate: (expectedVersion) =>
-    ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, expectedVersion),
   cliCommand: {
     getState: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_GET_STATE_CHANNEL),
     install: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_INSTALL_CHANNEL),
