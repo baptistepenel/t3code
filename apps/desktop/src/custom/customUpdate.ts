@@ -2,7 +2,9 @@
 // offers it like a regular update. Downloading runs `custom-sync.sh prepare` (fetch the official
 // sources, replay the custom commits); installing runs `custom-sync.sh build` (build, sign, publish
 // to the fork), after which the regular updater installs the fork release. State reaches the sidebar over IPC.
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalTimers:off - A plain Electron module outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- A plain Electron module outside the Effect runtime.
+// oxlint-disable effecttsgo/global-fetch -- A plain Electron module outside the Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- A plain Electron module outside the Effect runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -27,7 +29,14 @@ export type CustomUpdatePhase =
   | "ready"
   | "error";
 type RunMode = "prepare" | "build";
-export type CustomUpdateStep = "sync" | "build" | "package" | "sign" | "publish" | "missing";
+export type CustomUpdateStep =
+  | "sync"
+  | "build"
+  | "package"
+  | "sign"
+  | "publish"
+  | "missing"
+  | "conflict";
 
 export interface CustomUpdateState {
   readonly phase: CustomUpdatePhase;
@@ -215,7 +224,8 @@ function watchBuild(pid: number): void {
     } else if (/Published v|Already up to date/.test(log)) {
       publish({ ...state, phase: "ready", step: null, failedAt: null });
     } else {
-      publish({ ...state, phase: "error", step: null, failedAt: running });
+      const step = /Conflict with the official version/.test(log) ? "conflict" : null;
+      publish({ ...state, phase: "error", step, failedAt: running });
     }
   }, 3000);
 }

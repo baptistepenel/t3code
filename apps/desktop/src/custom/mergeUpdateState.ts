@@ -13,6 +13,7 @@ const STEP_PERCENT: Readonly<Record<CustomUpdateStep, number>> = {
   sign: 85,
   publish: 95,
   missing: 0,
+  conflict: 0,
 };
 
 /** The regular updater keeps the bubble whenever it has something of its own to offer. */
@@ -82,9 +83,11 @@ export function mergeUpdateState(
         message:
           custom.step === "missing"
             ? "The t3code folder was not found in ~/Developer."
-            : install
-              ? "Building your version failed. Details: ~/.t3-custom-signing/last-build.log"
-              : "Preparing the update failed. Details: ~/.t3-custom-signing/last-build.log",
+            : custom.step === "conflict"
+              ? "This official update conflicts with your changes. Ask Claude to merge them, then retry."
+              : install
+                ? "Building your version failed. Details: ~/.t3-custom-signing/last-build.log"
+                : "Preparing the update failed. Details: ~/.t3-custom-signing/last-build.log",
       };
     }
   }
