@@ -21,8 +21,8 @@ import { Link } from "@tanstack/react-router";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { ChevronDownIcon } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -40,7 +40,7 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
-import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
+import { accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -271,10 +271,11 @@ export function ThreadDetailsUsage({
                 </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
-                <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
+                {/* Fork: one row per window, like the context row. */}
+                <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 gap-y-1 pt-0.5">
                   {limits.flatMap(({ key, reading }) => {
                     const { weeklyMembers } = reading;
-                    const props = { anchor: limitsRef, now, showUsed, accountLabel };
+                    const props = { now, showUsed, accountLabel };
                     if (!weeklyMembers) {
                       return <LimitRow key={key} {...props} reading={reading} />;
                     }
@@ -456,14 +457,12 @@ function limitValueColor(tone: UsageTone) {
 }
 
 function LimitRow({
-  anchor,
   reading,
   member,
   now,
   accountLabel,
   showUsed,
 }: {
-  readonly anchor: RefObject<HTMLDivElement | null>;
   readonly reading: ReturnType<typeof limitReading>;
   readonly member?: LimitPoolMember;
   readonly now: number;
@@ -473,7 +472,7 @@ function LimitRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const { window, pool, left, displayed, pace, timeLeft, next, ahead, tone } = reading;
+  const { window, pool, left, displayed, pace, timeLeft, next, tone } = reading;
   const accounts = pool?.members.length ?? 1;
   const from = member ? poolSources({ members: [member] }) : pool && poolSources(pool);
   const name = member?.account.displayName ?? member?.account.email;
@@ -513,78 +512,25 @@ function LimitRow({
       ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
       : gt`${{ label: window.label }}: ${{ left }}% left`;
   const ariaValue = showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`;
-  const wide = member !== undefined || window.label.length > 9 || window.label.includes("·");
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Link
-            to="/usage"
-            onClick={openUsageLimits}
-            // A description is only read on focus, so NVDA browse mode would skip these details.
-            aria-label={[
-              accounts > 1 ? title : gt`${{ label: window.label }}: ${{ value: ariaValue }}`,
-              ...timing,
-              ...(account ? [account] : []),
-            ].join(". ")}
-            className={cn(
-              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
-              wide ? "basis-full" : "basis-[45%]",
-            )}
-          />
-        }
-      >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-foreground/[0.035] dark:bg-foreground/[0.055]"
-        >
-          <span
-            className={cn(
-              "absolute inset-y-0 start-0",
-              tone === "error"
-                ? "bg-error/15"
-                : tone === "warning"
-                  ? "bg-warning/15"
-                  : "bg-foreground/10",
-            )}
-            style={{ width: `${displayed}%` }}
-          />
-          {tick !== null ? (
-            <span
-              className="absolute inset-y-0 w-px border-y-5 border-foreground/50"
-              style={{ insetInlineStart: `clamp(3px, ${tick}%, calc(100% - 4px))` }}
-            />
-          ) : null}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
-          {window.label}
-          {chip ? (
-            <AccountChip email={chip} />
-          ) : name ? (
-            <span className="truncate text-muted-foreground">{name}</span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-0.5 font-medium tabular-nums",
-            limitValueColor(tone),
-            tone && "light:brightness-85",
-          )}
-        >
-          {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
-          {displayed}%
-        </span>
-      </TooltipTrigger>
-      <TooltipPopup anchor={anchor} side="left" sideOffset={16}>
+    <UsageRow
+      label={name ? `${window.label} · ${name}` : window.label}
+      fill={displayed}
+      tone={tone}
+      tick={tick}
+      value={`${displayed}%`}
+      ariaValue={accounts > 1 ? title : ariaValue}
+      description={details}
+      tooltip={
         <div className="flex flex-col gap-0.5 text-muted-foreground">
           <span className="text-foreground">{title}</span>
           {details.map((detail) => (
             <span key={detail}>{detail}</span>
           ))}
-          <span>{gt`Open usage`}</span>
         </div>
-      </TooltipPopup>
-    </Tooltip>
+      }
+      opensUsage
+    />
   );
 }
 
