@@ -22,7 +22,12 @@ if [[ "$mode" != "build" ]]; then
     echo "Already up to date."
     exit 0
   fi
-  scripts/custom-update.sh
+  # A conflict stops here and leaves the repo as it was; a stuck rebase would block every later try.
+  if ! scripts/custom-update.sh; then
+    git rebase --abort 2>/dev/null || true
+    echo "Conflict with the official version."
+    exit 1
+  fi
   git push --force-with-lease origin custom
   pnpm install --frozen-lockfile
   echo "$tag" > "$prepared"

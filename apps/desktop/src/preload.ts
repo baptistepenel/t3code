@@ -145,7 +145,7 @@ ipcRenderer.on("custom-update:state", (_event, state: CustomUpdateState) => {
   // The fork release is up: have the regular updater find it, again in case GitHub lags.
   if (published) {
     void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL);
-    // @effect-diagnostics-next-line globalTimers:off
+    // oxlint-disable-next-line effecttsgo/global-timers -- The preload runs outside the Effect runtime.
     setTimeout(() => void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL), 60_000);
   }
 });

@@ -1,6 +1,7 @@
 // Fork only. Lists the accounts signed in to a browser profile, read from the session cookies of
 // that profile's partition, so the thread details can show which identity the agent browses as.
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - A plain Electron module outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- A plain Electron module outside the Effect runtime.
+// oxlint-disable effecttsgo/global-date -- A plain Electron module outside the Effect runtime.
 import * as NodeCrypto from "node:crypto";
 
 import * as Electron from "electron";
