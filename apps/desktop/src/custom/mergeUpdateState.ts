@@ -32,7 +32,9 @@ export function mergeUpdateState(
 ): DesktopUpdateState {
   if (!custom || custom.phase === "idle") return native;
   // Published: the regular updater fetches and installs the fork release, under "Installing".
-  if (custom.phase === "ready" && native.status === "error") return native;
+  // Downloaded but not installed (or failed): the regular bubble offers to install, so nothing hangs.
+  if (custom.phase === "ready" && (native.status === "error" || native.status === "downloaded"))
+    return native;
   if (custom.phase !== "ready" && nativeIsBusy(native)) return native;
   const offered = {
     ...native,

@@ -72,6 +72,8 @@ describe("mergeUpdateState", () => {
       customBuild: true,
     });
     expect(mergeUpdateState(offered, custom("available"))).toBe(offered);
+    const downloaded = { ...native, status: "downloaded" as const, downloadedVersion: "x" };
+    expect(mergeUpdateState(downloaded, custom("ready"))).toBe(downloaded);
     expect(customRunFor("download", offered, custom("available"))).toBeNull();
   });
 

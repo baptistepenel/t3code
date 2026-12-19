@@ -121,14 +121,29 @@ const emitUpdateState = () => {
   for (const listener of updateListeners) listener(merged);
 };
 // After "Build my version", the regular updater downloads and installs the published fork release.
-const continueCustomInstall = () => {
+let continuingCustomInstall = false;
+const continueCustomInstall = async () => {
   const native = nativeUpdateState;
   const version = customUpdateState?.version;
-  if (customUpdateState?.phase !== "ready" || !native || !version) return;
-  if (native.status === "available" && native.availableVersion === version) {
-    void ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL);
-  } else if (native.status === "downloaded" && native.downloadedVersion === version) {
-    void ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, version);
+  if (continuingCustomInstall || customUpdateState?.phase !== "ready" || !native || !version)
+    return;
+  continuingCustomInstall = true;
+  try {
+    if (native.status === "available" && native.availableVersion === version) {
+      // Install only once the download call has returned: before that the updater refuses it.
+      const download = await ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL);
+      if (!download?.completed) return;
+    } else if (native.status !== "downloaded" || native.downloadedVersion !== version) {
+      return;
+    }
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const install = await ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, version);
+      if (install?.accepted) return;
+      // oxlint-disable-next-line effecttsgo/global-timers -- The preload runs outside the Effect runtime.
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  } finally {
+    continuingCustomInstall = false;
   }
 };
 ipcRenderer.on(IpcChannels.UPDATE_STATE_CHANNEL, (_event, state: unknown) => {
@@ -136,7 +151,7 @@ ipcRenderer.on(IpcChannels.UPDATE_STATE_CHANNEL, (_event, state: unknown) => {
   const previous = nativeUpdateState?.status;
   nativeUpdateState = state as DesktopUpdateState;
   emitUpdateState();
-  if (nativeUpdateState.status !== previous) continueCustomInstall();
+  if (nativeUpdateState.status !== previous) void continueCustomInstall();
 });
 ipcRenderer.on("custom-update:state", (_event, state: CustomUpdateState) => {
   const published = state.phase === "ready" && customUpdateState?.phase !== "ready";
@@ -146,7 +161,12 @@ ipcRenderer.on("custom-update:state", (_event, state: CustomUpdateState) => {
   if (published) {
     void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL);
     // oxlint-disable-next-line effecttsgo/global-timers -- The preload runs outside the Effect runtime.
-    setTimeout(() => void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL), 60_000);
+    setTimeout(() => {
+      const found = ["available", "downloading", "downloaded"].includes(
+        nativeUpdateState?.status ?? "",
+      );
+      if (!found) void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL);
+    }, 60_000);
   }
 });
 void ipcRenderer
