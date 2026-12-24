@@ -2,7 +2,7 @@
 // official nightly newer than this app reads as an available update with the official notes;
 // downloading prepares its sources; installing builds your version, publishes it to the fork and
 // lets the regular updater install it.
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 
 import type { CustomUpdateState, CustomUpdateStep } from "./customUpdate.ts";
 

@@ -5,9 +5,8 @@ import {
   DEFAULT_BROWSER_PROFILE_ID,
   INCOGNITO_BROWSER_PROFILE_ID,
   resolveBrowserProfiles,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/browserProfile";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { ChevronsUpDownIcon, HatGlassesIcon, UserRoundIcon } from "lucide-react";

@@ -1,6 +1,6 @@
 // Fork only. The update bubble's wording for an official nightly with your changes on top: it
 // downloads like any update, and installing it builds your version.
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";

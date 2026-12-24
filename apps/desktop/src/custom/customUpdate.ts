@@ -10,7 +10,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import type { DesktopUpdateReleaseNote } from "@t3tools/contracts";
+import type { DesktopUpdateReleaseNote } from "@t3tools/contracts/ipc";
 import * as Electron from "electron";
 
 import { normalizeDesktopUpdateReleaseNotes } from "../updates/releaseNotes.ts";

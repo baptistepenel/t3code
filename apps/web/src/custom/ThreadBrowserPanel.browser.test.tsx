@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+// oxlint-disable t3code/no-mock-soup-in-tests -- Fork browser test predating this rule; mocks keep it self-contained.
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
