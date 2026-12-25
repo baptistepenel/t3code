@@ -1,0 +1,4 @@
+- **Usage cards in the sidebar.** Claude and Codex each get a card under the header with what is left of their 5-hour and weekly quotas. Click one to open Usage.
+- **Browser profile in thread details.** Shows the browser profile the thread's tab uses, lets you switch it, and lists the social accounts signed in to it, such as TikTok @handle.
+- **Official nightlies update in two steps.** A new official nightly shows in the usual update bubble: download it like any update, then click Build my version to build, install and restart.
+- **Usage limits one per row.** In thread details, each limit (Session, Weekly) gets its own row with a bar, like Context, under the collapsible provider heading.

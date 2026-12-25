@@ -39,6 +39,7 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { LIMIT_ROWS_CLASS, ONE_LIMIT_PER_ROW } from "../../custom/limitRows";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
@@ -271,7 +272,7 @@ export function ThreadDetailsUsage({
                 </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
-                <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
+                <div className={LIMIT_ROWS_CLASS}>
                   {limits.flatMap(({ key, reading }) => {
                     const { weeklyMembers } = reading;
                     const props = { anchor: limitsRef, now, showUsed, accountLabel };
@@ -536,6 +537,30 @@ function LimitRow({
       ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
       : gt`${{ label: window.label }}: ${{ left }}% left`;
   const ariaValue = showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`;
+  // Fork: one row per window, like the context row. Added above the official tile, which stays
+  // untouched so that official edits to it never conflict.
+  if (ONE_LIMIT_PER_ROW) {
+    return (
+      <UsageRow
+        label={name ? `${window.label} · ${name}` : window.label}
+        fill={displayed}
+        tone={tone}
+        tick={tick}
+        value={`${displayed}%`}
+        ariaValue={accounts > 1 ? title : ariaValue}
+        description={details}
+        tooltip={
+          <div className="flex flex-col gap-0.5 text-muted-foreground">
+            <span className="text-foreground">{title}</span>
+            {details.map((detail) => (
+              <span key={detail}>{detail}</span>
+            ))}
+          </div>
+        }
+        opensUsage
+      />
+    );
+  }
   const wide = member !== undefined || window.label.length > 9 || window.label.includes("·");
   return (
     <Tooltip>

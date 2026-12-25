@@ -23,6 +23,8 @@ import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsPathRegistry, makeWindowsPathReader } from "@t3tools/shared/shell";
 
+import { registerCustomBrowserAccounts } from "./custom/browserAccounts.ts";
+import { registerCustomUpdate } from "./custom/customUpdate.ts";
 import * as DesktopIpc from "./ipc/DesktopIpc.ts";
 import * as ElectronApp from "./electron/ElectronApp.ts";
 import * as ElectronDialog from "./electron/ElectronDialog.ts";
@@ -292,5 +294,9 @@ const layerDesktopRuntime = layerDesktopClerk.pipe(
   ),
   Layer.provideMerge(DesktopPreReadyPlatform.layer),
 );
+
+// Fork only: builds the custom version when a new official nightly is out.
+registerCustomUpdate();
+registerCustomBrowserAccounts();
 
 DesktopApp.program.pipe(Effect.provide(layerDesktopRuntime), NodeRuntime.runMain);

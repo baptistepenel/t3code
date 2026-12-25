@@ -302,6 +302,8 @@ export interface DesktopUpdateState {
   channelBlockedByPolicy?: true;
   /** The check failed only because this build's track differs from the saved `channel`. */
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
+  /** Fork only: the offer is an official nightly that this Mac builds with the custom changes. */
+  customBuild?: true;
 }
 
 export interface DesktopUpdateReleaseNote {
@@ -315,6 +317,8 @@ export interface DesktopUpdateReleaseNote {
   /** Generated summaries only, for example "275 changes from 22 contributors". */
   stats?: string;
   footer?: string;
+  /** Fork only: the custom changes, listed under their own heading in the release. */
+  customItems?: ReadonlyArray<string>;
 }
 
 export const DesktopUpdateReleaseNoteSchema = Schema.Struct({
@@ -325,6 +329,7 @@ export const DesktopUpdateReleaseNoteSchema = Schema.Struct({
   intro: Schema.optionalKey(Schema.String),
   stats: Schema.optionalKey(Schema.String),
   footer: Schema.optionalKey(Schema.String),
+  customItems: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 export const DesktopUpdateStateSchema = Schema.Struct({
