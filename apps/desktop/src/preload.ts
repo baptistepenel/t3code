@@ -7,10 +7,13 @@ import type {
   DesktopPreviewRecordingInputEvent,
   DesktopPreviewTabState,
   DesktopSnapShotEvent,
+  DesktopUpdateState,
 } from "@t3tools/contracts/ipc";
 import { exposeClerkBridge } from "@clerk/electron/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
+import type { CustomUpdateState } from "./custom/customUpdate.ts";
+import { customRunFor, mergeUpdateState } from "./custom/mergeUpdateState.ts";
 import * as IpcChannels from "./ipc/channels.ts";
 import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
 
@@ -107,6 +110,73 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
+
+// Fork only: an official nightly to build locally shows in the regular update bubble.
+let nativeUpdateState: DesktopUpdateState | null = null;
+let customUpdateState: CustomUpdateState | null = null;
+const updateListeners = new Set<(state: DesktopUpdateState) => void>();
+const emitUpdateState = () => {
+  if (!nativeUpdateState) return;
+  const merged = mergeUpdateState(nativeUpdateState, customUpdateState);
+  for (const listener of updateListeners) listener(merged);
+};
+// Once the build is published, the regular updater downloads it in the background. The bubble then
+// offers its usual restart, so the app never closes without a click.
+let downloadingPublishedBuild = false;
+const downloadPublishedBuild = async () => {
+  if (downloadingPublishedBuild) return;
+  downloadingPublishedBuild = true;
+  try {
+    // The updater refuses while its own check is still finishing, so ask again a few times.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const native = nativeUpdateState;
+      if (customUpdateState?.phase !== "ready" || native?.status !== "available") return;
+      if (native.availableVersion !== customUpdateState.version) return;
+      const download = await ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL);
+      if (download?.accepted) return;
+      // oxlint-disable-next-line effecttsgo/global-timers -- The preload runs outside the Effect runtime.
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  } finally {
+    downloadingPublishedBuild = false;
+  }
+};
+ipcRenderer.on(IpcChannels.UPDATE_STATE_CHANNEL, (_event, state: unknown) => {
+  if (typeof state !== "object" || state === null) return;
+  const previous = nativeUpdateState?.status;
+  nativeUpdateState = state as DesktopUpdateState;
+  emitUpdateState();
+  if (nativeUpdateState.status !== previous) void downloadPublishedBuild();
+});
+ipcRenderer.on("custom-update:state", (_event, state: CustomUpdateState) => {
+  const published = state.phase === "ready" && customUpdateState?.phase !== "ready";
+  customUpdateState = state;
+  emitUpdateState();
+  // The fork release is up: have the regular updater find it, again in case GitHub lags.
+  if (published) {
+    void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL);
+    // oxlint-disable-next-line effecttsgo/global-timers -- The preload runs outside the Effect runtime.
+    setTimeout(() => {
+      const found = ["available", "downloading", "downloaded"].includes(
+        nativeUpdateState?.status ?? "",
+      );
+      if (!found) void ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL);
+    }, 60_000);
+  }
+});
+void ipcRenderer
+  .invoke("custom-update:get")
+  .then((state: CustomUpdateState) => {
+    customUpdateState = state;
+    emitUpdateState();
+  })
+  .catch(() => undefined);
+
+// Fork only: see custom/browserAccounts.ts.
+contextBridge.exposeInMainWorld("customBrowser", {
+  accounts: (input: { environmentId: string; profileId?: string }) =>
+    ipcRenderer.invoke("custom-browser:accounts", input),
+});
 
 contextBridge.exposeInMainWorld("desktopBridge", {
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
@@ -388,13 +458,36 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.WINDOW_HIDDEN_STATE_CHANNEL, wrappedListener);
     };
   },
-  getUpdateState: () => ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL),
+  getUpdateState: async () => {
+    nativeUpdateState = await ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL);
+    return mergeUpdateState(nativeUpdateState!, customUpdateState);
+  },
   setUpdateChannel: (channel, minimumVersion) =>
     ipcRenderer.invoke(IpcChannels.UPDATE_SET_CHANNEL_CHANNEL, { channel, minimumVersion }),
   checkForUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL),
-  downloadUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL),
-  installUpdate: (expectedVersion) =>
-    ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, expectedVersion),
+  downloadUpdate: async () => {
+    if (customRunFor("download", nativeUpdateState, customUpdateState) === null) {
+      return ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL);
+    }
+    customUpdateState = await ipcRenderer.invoke("custom-update:prepare");
+    const state = mergeUpdateState(
+      nativeUpdateState ?? (await ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL)),
+      customUpdateState,
+    );
+    return { accepted: true, completed: false, state };
+  },
+  installUpdate: async (expectedVersion) => {
+    if (customRunFor("install", nativeUpdateState, customUpdateState) === null) {
+      return ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, expectedVersion);
+    }
+    customUpdateState = await ipcRenderer.invoke("custom-update:build");
+    const state = mergeUpdateState(
+      nativeUpdateState ?? (await ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL)),
+      customUpdateState,
+    );
+    // Nothing is installed yet. An accepted install would keep the bubble waiting for a restart.
+    return { accepted: false, completed: false, state };
+  },
   cliCommand: {
     getState: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_GET_STATE_CHANNEL),
     install: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_INSTALL_CHANNEL),
@@ -402,14 +495,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     addToPath: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_ADD_TO_PATH_CHANNEL),
   },
   onUpdateState: (listener) => {
-    const wrappedListener = (_event: Electron.IpcRendererEvent, state: unknown) => {
-      if (typeof state !== "object" || state === null) return;
-      listener(state as Parameters<typeof listener>[0]);
-    };
-
-    ipcRenderer.on(IpcChannels.UPDATE_STATE_CHANNEL, wrappedListener);
+    updateListeners.add(listener);
     return () => {
-      ipcRenderer.removeListener(IpcChannels.UPDATE_STATE_CHANNEL, wrappedListener);
+      updateListeners.delete(listener);
     };
   },
   webLinks: {

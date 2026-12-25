@@ -2,6 +2,8 @@ import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@t3tools/co
 
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 
+import { isCustomReleaseHeading } from "../custom/customReleaseNotes.ts";
+
 interface ElectronReleaseNoteInfo {
   readonly version: string;
   readonly note: string | null | undefined;
@@ -104,6 +106,8 @@ function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
   let footer: string | undefined;
   const intro: string[] = [];
   const items: string[] = [];
+  const customItems: string[] = [];
+  let inCustom = false;
   for (const rawLine of stripMarkup(summary, true).split("\n")) {
     const line = rawLine
       .trim()
@@ -115,13 +119,17 @@ function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
       footer = plain.slice(4);
       continue;
     }
-    if (plain === "" || /^#{1,6}\s+/.test(plain)) continue;
+    if (/^#{1,6}\s+/.test(plain)) {
+      inCustom = isCustomReleaseHeading(plain);
+      continue;
+    }
+    if (plain === "") continue;
     if (stats === undefined && /^v\S+ · /.test(plain)) {
       stats = plain.slice(plain.indexOf(" · ") + 3);
       continue;
     }
     if (/^[-*]\s+/.test(line)) {
-      items.push(line.replace(/^[-*]\s+/, ""));
+      (inCustom ? customItems : items).push(line.replace(/^[-*]\s+/, ""));
     } else {
       intro.push(plain);
     }
@@ -132,6 +140,7 @@ function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
     ...(intro.length > 0 ? { intro: intro.join(" ") } : {}),
     ...(stats ? { stats } : {}),
     ...(footer ? { footer } : {}),
+    ...(customItems.length > 0 ? { customItems } : {}),
   };
 }
 

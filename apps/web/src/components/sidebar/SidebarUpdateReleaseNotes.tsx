@@ -12,6 +12,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { openDesktopUpdateReleaseNotes } from "../desktopUpdate.toast";
+import { CustomReleaseBox } from "../../custom/CustomReleaseBox";
 
 type DesktopUpdateShell = Pick<DesktopBridge, "openExternal">;
 
@@ -136,6 +137,9 @@ export function SidebarUpdateReleaseNotes({
                   )}
                 </h3>
               )}
+              {releaseNote.customItems?.length ? (
+                <CustomReleaseBox items={releaseNote.customItems} />
+              ) : null}
               {releaseNote.intro ? (
                 <p className="break-words text-xs leading-5 text-popover-foreground">
                   {releaseNote.intro}
